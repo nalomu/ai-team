@@ -26,7 +26,7 @@ const tools = [
     draft:{type:'object',description:'Complete updated definition from workflow_read. Preserve unchanged fields, IDs, positions, itemPlan and counted loop ranges.'}}),
 ];
 
-const instruction = 'When the user asks to create a workflow in this chat, call workflow_list for the graph format and available references, then call workflow_propose_create to deliver the editable draft in the chat. For changes to a saved workflow use workflow_list, workflow_read and workflow_propose_update. Preserve parts the user did not ask to change. The user reviews and saves the draft; report it as a proposal.';
+const instruction = 'Workflow drafts: workflow_list then workflow_propose_create; for edits use workflow_list, workflow_read, workflow_propose_update. Preserve unrelated fields. Only the user saves proposals.';
 
 function availableReferences(store, chat) {
   const project = store.get('projects',chat.projectId);

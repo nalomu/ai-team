@@ -171,3 +171,41 @@ test('The same role resumes within one workflow run and starts fresh in another 
   assert.equal(make().resumed,false);
   assert.equal(make({sessionRun:{id:randomUUID(),reuseRoleSessions:true}}).resumed,false);
 });
+
+test('Pre-upgrade native records keep their binding, seen messages and prompt prefix', () => {
+  const {role,project,chat,make}=conversation();
+  // Frozen values produced by the previous version for conversation().
+  chat.nativeSessions={one:{
+    identity:'b43a8ef26a4798e9735298c3f407e304c800379cb8ed3db8bf735d0d23cac178',
+    id:'legacy-session',confirmed:true,status:'ready',engine:'codex',
+    preambleHash:'c03956ac6bc3a656f4ca9a7e6b92f7d65878b1639d064e1b03bd082be5af8c32',
+    seen:{first:'dcb2a39af077c3481a2d3cbdde7e9d43b52209a6f9a40133a953fcf0d7afa35a'},
+  }};
+  chat.messages.push(user('next','Compare the results.'));
+  const session=make();
+  assert.equal(session.resumed,true);
+  assert.equal(session.id,'legacy-session');
+  const transfer=prepare(role,project,{...session.context(chat),promptSession:session},false,buildPrompt);
+  assert(!transfer.prompt.includes(role.persona));
+  assert(!transfer.prompt.includes('Run the benchmark.'));
+  assert.match(transfer.history.read().text,/Run the benchmark/);
+  assert.match(transfer.prompt,/Compare the results/);
+  assert(Buffer.byteLength(transfer.prompt+session.instructions())<500);
+});
+
+test('Workflow guide is deduplicated only after successful delivery and restored after compaction', () => {
+  const {make}=conversation();
+  const guide=require('../workbench/workflow-edit-tools.cjs').instruction;
+  const first=make();
+  assert(first.includeWorkflowGuide(guide));
+  first.identify('fixture-session');first.submit();first.finish({id:'a',status:'complete'});
+  const next=make();
+  assert(!next.includeWorkflowGuide(guide));
+  assert(make().includeWorkflowGuide(guide+' changed'));
+  next.submit();next.finish({id:'b',status:'complete'},{contextCompacted:true});
+  const restored=make();
+  assert(restored.includeWorkflowGuide(guide));
+  restored.submit();restored.finish({id:'c',status:'failed'});
+  assert(make().includeWorkflowGuide(guide));
+  assert.match(make().instructions('Custom task.'),/Custom task.*do not automatically replay/);
+});

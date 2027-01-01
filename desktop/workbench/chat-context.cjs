@@ -83,7 +83,7 @@ function prepare(role,project,chat,summary,buildPrompt){
   const briefIndex=messages.findIndex(message=>message.id?.startsWith('workflow-brief:'));
   const current=[...(moderated?[messages[0]]:[]),...(briefIndex>=0&&briefIndex!==latest?[messages[briefIndex]]:[]),...(latest>=0?[messages[latest]]:[])];
   const historyMetrics=archive?{messageCount:history.messageCount}:{historyBytes:history.totalBytes,messageCount:history.messageCount};
-  if(!paged){const prompt=buildPrompt(role,project,chat,summary)+'\n\n'+(moderated?'Earlier public history has a fallible moderator summary. ':'')+(archiveHint||'Original App messages remain available through the read-only chat_history_read tool; read relevant originals before relying on exact past details. The current request and supplied recent messages are uncompressed.');return {...inline(messages),prompt,history,metadata:{mode:moderated?'moderated':'session',...historyMetrics,inlineBytes:Buffer.byteLength(prompt)}};}
+  if(!paged){const prompt=buildPrompt(role,project,chat,summary)+'\n\n'+(moderated?'Earlier public history has a fallible moderator summary. ':'')+(archiveHint||'Verify exact history via chat_history_read.');return {...inline(messages),prompt,history,metadata:{mode:moderated?'moderated':'session',...historyMetrics,inlineBytes:Buffer.byteLength(prompt)}};}
   const priority=buildPrompt(role,project,{...chat,messages:current},summary);
   const recent=[], recentMessages=[];let recentBytes=0;
   for(let i=data.length-1;i>=0;i--){if(i===latest||i===briefIndex||moderated&&i===0)continue;const size=Buffer.byteLength(JSON.stringify(data[i]));if(recentBytes+size>12000)break;recent.unshift(data[i]);recentMessages.unshift(messages[i]);recentBytes+=size;}
